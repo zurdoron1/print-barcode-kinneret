@@ -1,0 +1,43 @@
+<div class="export" dir="rtl">
+  <h1>print barcode kinneret</h1>
+  <p class="lead">בחרו סט של פריטים פיזיים והורידו קובץ XML. הקובץ נטען בתוכנת המדבקות.</p>
+
+  <label class="field">
+    <span>חיפוש סט</span>
+    <input
+      type="search"
+      [(ngModel)]="query"
+      (ngModelChange)="applyFilter()"
+      placeholder="שם הסט"
+      [disabled]="loadingSets || exporting"
+    />
+  </label>
+
+  <label class="field">
+    <span>סט</span>
+    <select [(ngModel)]="selectedId" [disabled]="loadingSets || exporting || filtered.length === 0">
+      <option value="" disabled>בחרו סט</option>
+      <option *ngFor="let set of filtered" [value]="set.id">
+        {{ set.name }} ({{ set.memberCount }})
+      </option>
+    </select>
+  </label>
+
+  <p class="hint" *ngIf="loadingSets">טוען סטים…</p>
+  <p class="hint" *ngIf="!loadingSets && sets.length === 0 && !error">לא נמצאו סטים של פריטים פיזיים.</p>
+  <p class="hint" *ngIf="selected">{{ selected.memberCount }} פריטים בסט.</p>
+
+  <div class="actions">
+    <button mat-flat-button color="primary" type="button" (click)="exportSelected()" [disabled]="!selected || exporting || loadingSets">
+      הורדת XML
+    </button>
+    <button mat-button type="button" (click)="loadSets()" [disabled]="loadingSets || exporting">רענון רשימה</button>
+  </div>
+
+  <p class="hint" *ngIf="progress">{{ progress }}</p>
+  <p class="ok" *ngIf="result && !error">{{ result }}</p>
+  <p class="bad" *ngIf="error">{{ error }}</p>
+</div>
+<div class="loading-shade" *ngIf="exporting || loadingSets">
+  <mat-spinner diameter="42"></mat-spinner>
+</div>
