@@ -1,0 +1,8 @@
+{
+  "title": "print barcode kinneret",
+  "subtitle": "Export a physical items set to XML",
+  "author": "Kinneret Academic College Library",
+  "env": "https://YOUR-ALMA-HOST/institution/YOUR_INST_CODE",
+  "port": 43148,
+  "name": "label-set-export"
+}

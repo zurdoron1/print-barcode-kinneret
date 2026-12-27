@@ -1,0 +1,13 @@
+{
+  "id": "label-set-export",
+  "title": "print barcode kinneret",
+  "subtitle": "הורדת סט פריטים לקובץ XML",
+  "description": "מייצא סט פריטים פיזיים מאלמה לקובץ XML של מדבקות, בלי עבודת הייצוא ובלי מסך ניהול הייצוא. נדרשת גישה לסטים של פריטים פיזיים ולקריאת פריטים.",
+  "author": "Kinneret Academic College Library",
+  "entities": ["SET"],
+  "contentSecurity": {
+    "sandbox": {
+      "downloads": true
+    }
+  }
+}
