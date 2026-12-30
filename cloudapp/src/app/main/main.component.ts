@@ -20,8 +20,8 @@ import {
 
 const PAGE = 100;
 const CONCURRENCY = 4;
-const LABEL_APP_URL = "https://barcode-labels-app.pages.dev/";
-const LABEL_APP_ORIGIN = "https://barcode-labels-app.pages.dev";
+const LABEL_APP_URL = "https://barcode-labels-app.zurdoron.workers.dev/";
+const LABEL_APP_ORIGIN = "https://barcode-labels-app.zurdoron.workers.dev";
 const HANDOFF_WAIT_MS = 20000;
 
 type SetRow = {
