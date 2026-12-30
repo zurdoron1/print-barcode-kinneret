@@ -50,5 +50,11 @@
     "postcss": "8.4.49",
     "typescript": "5.5.4",
     "@exlibris/exl-cloudapp-cli": "2.1.0"
+  },
+  "overrides": {
+    "piscina": "4.9.4",
+    "tar": "8.2.3",
+    "vite": "6.4.6",
+    "websocket-driver": "0.8.3"
   }
 }
