@@ -34,8 +34,25 @@ export type AlmaItem = {
 export type AlmaSet = {
   id: string;
   name: string;
-  memberCount: number;
+  memberCount: number | null;
 };
+
+export function readMemberCount(value: unknown): number | null {
+  if (value == null || value === "") return null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string") {
+    const count = Number(value);
+    return Number.isFinite(count) ? count : null;
+  }
+  if (Array.isArray(value)) return readMemberCount(value[0]);
+  if (typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    if ("value" in record) return readMemberCount(record["value"]);
+    if ("#text" in record) return readMemberCount(record["#text"]);
+    if ("_" in record) return readMemberCount(record["_"]);
+  }
+  return null;
+}
 
 export function codeValue(field: CodeField): string {
   if (!field) return "";

@@ -12,6 +12,7 @@ import {
   almaPath,
   buildPrintoutXml,
   exportFileName,
+  readMemberCount,
 } from "../export-xml";
 
 const PAGE = 100;
@@ -20,7 +21,8 @@ const CONCURRENCY = 4;
 type SetRow = {
   id?: string;
   name?: string;
-  number_of_members?: { value?: string } | string;
+  link?: string;
+  number_of_members?: unknown;
 };
 
 @Component({
@@ -40,6 +42,7 @@ export class MainComponent implements OnInit, OnDestroy {
   result = "";
   private pageSub?: Subscription;
   private exportToken = 0;
+  private loadToken = 0;
 
   constructor(
     private rest: CloudAppRestService,
@@ -58,6 +61,7 @@ export class MainComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.pageSub?.unsubscribe();
     this.exportToken += 1;
+    this.loadToken += 1;
   }
 
   get selected(): AlmaSet | undefined {
@@ -76,6 +80,7 @@ export class MainComponent implements OnInit, OnDestroy {
   }
 
   async loadSets(): Promise<void> {
+    const token = ++this.loadToken;
     this.loadingSets = true;
     this.error = "";
     try {
@@ -91,26 +96,52 @@ export class MainComponent implements OnInit, OnDestroy {
         );
         const rows: SetRow[] = page?.set ?? [];
         for (const row of rows) {
-          if (!row.id) continue;
+          const id = setId(row);
+          if (!id) continue;
           sets.push({
-            id: String(row.id),
-            name: row.name || String(row.id),
-            memberCount: memberCount(row.number_of_members),
+            id,
+            name: row.name || id,
+            memberCount: readMemberCount(row.number_of_members),
           });
         }
         total = Number(page?.total_record_count ?? sets.length);
         if (rows.length === 0) break;
         offset += rows.length;
       }
+      if (token !== this.loadToken) return;
       sets.sort((a, b) => a.name.localeCompare(b.name, "he"));
       this.sets = sets;
       this.applyFilter();
       if (!this.selectedId && sets.length === 1) this.selectedId = sets[0]!.id;
+      await this.fillMemberCounts(token);
     } catch (reason) {
-      this.error = messageOf(reason, "לא ניתן לקרוא את רשימת הסטים מאלמה.");
+      if (token === this.loadToken) {
+        this.error = messageOf(reason, "לא ניתן לקרוא את רשימת הסטים מאלמה.");
+      }
     } finally {
-      this.loadingSets = false;
+      if (token === this.loadToken) this.loadingSets = false;
     }
+  }
+
+  private async fillMemberCounts(token: number): Promise<void> {
+    await mapPool(this.sets, CONCURRENCY, async (set) => {
+      if (token !== this.loadToken) return;
+      try {
+        const page = await firstValueFrom(
+          this.rest.call({
+            url: `/almaws/v1/conf/sets/${encodeURIComponent(set.id)}/members`,
+            queryParams: { limit: 1, offset: 0 },
+          }),
+        );
+        const total = readMemberCount(page?.total_record_count);
+        if (total != null) set.memberCount = total;
+      } catch {
+        // Keep the count from the set list when the members call fails.
+      }
+    });
+    if (token !== this.loadToken) return;
+    this.sets = [...this.sets];
+    this.applyFilter();
   }
 
   async exportSelected(): Promise<void> {
@@ -224,9 +255,11 @@ export class MainComponent implements OnInit, OnDestroy {
   }
 }
 
-function memberCount(value: SetRow["number_of_members"]): number {
-  if (typeof value === "string") return Number(value) || 0;
-  return Number(value?.value ?? 0) || 0;
+function setId(row: SetRow): string {
+  if (row.id) return String(row.id);
+  const link = row.link?.trim() ?? "";
+  const match = link.match(/\/sets\/([^/?#]+)/);
+  return match?.[1] ?? "";
 }
 
 function messageOf(reason: unknown, fallback: string): string {

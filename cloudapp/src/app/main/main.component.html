@@ -18,14 +18,14 @@
     <select [(ngModel)]="selectedId" [disabled]="loadingSets || exporting || filtered.length === 0">
       <option value="" disabled>בחרו סט</option>
       <option *ngFor="let set of filtered" [value]="set.id">
-        {{ set.name }} ({{ set.memberCount }})
+        {{ set.name }}<ng-container *ngIf="set.memberCount !== null"> ({{ set.memberCount }})</ng-container>
       </option>
     </select>
   </label>
 
   <p class="hint" *ngIf="loadingSets">טוען סטים…</p>
   <p class="hint" *ngIf="!loadingSets && sets.length === 0 && !error">לא נמצאו סטים של פריטים פיזיים.</p>
-  <p class="hint" *ngIf="selected">{{ selected.memberCount }} פריטים בסט.</p>
+  <p class="hint" *ngIf="selected && selected.memberCount !== null">{{ selected.memberCount }} פריטים בסט.</p>
 
   <div class="actions">
     <button mat-flat-button color="primary" type="button" (click)="exportSelected()" [disabled]="!selected || exporting || loadingSets">
