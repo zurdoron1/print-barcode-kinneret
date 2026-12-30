@@ -1,5 +1,6 @@
 {
-  "id": "label-set-export",
+  "id": "zurdoron1/print-barcode-kinneret",
+  "relevantForInst": ["972ICC_JVC"],
   "title": "print barcode kinneret",
   "subtitle": "הורדת סט פריטים לקובץ XML",
   "description": "מייצא סט פריטים פיזיים מאלמה לקובץ XML של מדבקות, בלי עבודת הייצוא ובלי מסך ניהול הייצוא. נדרשת גישה לסטים של פריטים פיזיים ולקריאת פריטים.",

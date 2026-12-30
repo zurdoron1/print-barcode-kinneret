@@ -38,7 +38,7 @@ npm start
 3. ב־[Developer Network](https://developers.exlibrisgroup.com/account/) פותחים My Apps ויוצרים Cloud App. בשדה App homepage שמים את כתובת המאגר.
 4. ממתינים לבדיקה של Ex Libris. אחרי האישור התוסף מופיע בחלון Cloud Apps באלמה.
 
-אפשר להגביל אותו לקוד המוסד עם `relevantForInst` ב־`manifest.json`.
+התוסף מיועד לספריית המכללה האקדמית כנרת. ב־`manifest.json` המזהה הוא `zurdoron1/print-barcode-kinneret`, והשדה `relevantForInst` מגביל אותו לקוד המוסד `972ICC_JVC`.
 
 ## בדיקה
 
