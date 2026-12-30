@@ -8,7 +8,9 @@
   "entities": ["SET"],
   "contentSecurity": {
     "sandbox": {
-      "downloads": true
+      "downloads": true,
+      "popups": true,
+      "popups-to-escape-sandbox": true
     }
   }
 }

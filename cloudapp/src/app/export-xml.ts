@@ -35,7 +35,72 @@ export type AlmaSet = {
   id: string;
   name: string;
   memberCount: number | null;
+  createdDate: string;
 };
+
+export function isBarcodeSet(name: string): boolean {
+  return name.includes("ברקוד");
+}
+
+export function setTimestamp(set: Pick<AlmaSet, "name" | "createdDate">): number {
+  const named = dateFromName(set.name, set.createdDate);
+  if (named != null) return named;
+  const created = Date.parse(normalizeAlmaDate(set.createdDate));
+  return Number.isFinite(created) ? created : 0;
+}
+
+export function formatSetDate(set: Pick<AlmaSet, "name" | "createdDate">): string {
+  const time = setTimestamp(set);
+  if (!time) return "";
+  const date = new Date(time);
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  return `${day}.${month}.${date.getUTCFullYear()}`;
+}
+
+export function compareSetsNewestFirst(a: AlmaSet, b: AlmaSet): number {
+  return setTimestamp(b) - setTimestamp(a) || a.name.localeCompare(b.name, "he");
+}
+
+function normalizeAlmaDate(value: string): string {
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}Z$/.test(trimmed)) return `${trimmed.slice(0, 10)}T00:00:00Z`;
+  return trimmed;
+}
+
+function dateFromName(name: string, createdDate: string): number | null {
+  const full = name.match(/(^|[^\d])(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})(?!\d)/);
+  if (full) {
+    const year = Number(full[4]) < 100 ? Number(full[4]) + 2000 : Number(full[4]);
+    return utcDate(year, Number(full[3]), Number(full[2]));
+  }
+  const short = name.match(/(^|[^\d])(\d{1,2})[./-](\d{1,2})(?![./-]?\d)/);
+  if (!short) return null;
+  const created = Date.parse(normalizeAlmaDate(createdDate));
+  const year = Number.isFinite(created)
+    ? new Date(created).getUTCFullYear()
+    : new Date().getUTCFullYear();
+  const stamp = utcDate(year, Number(short[3]), Number(short[2]));
+  if (stamp == null) return null;
+  if (Number.isFinite(created) && stamp > created + 2 * 86400000) {
+    return utcDate(year - 1, Number(short[3]), Number(short[2]));
+  }
+  return stamp;
+}
+
+function utcDate(year: number, month: number, day: number): number | null {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const stamp = Date.UTC(year, month - 1, day);
+  const date = new Date(stamp);
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return stamp;
+}
 
 export function readMemberCount(value: unknown): number | null {
   if (value == null || value === "") return null;

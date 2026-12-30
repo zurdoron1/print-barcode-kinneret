@@ -11,17 +11,22 @@ import {
   AlmaSet,
   almaPath,
   buildPrintoutXml,
+  compareSetsNewestFirst,
   exportFileName,
+  formatSetDate,
+  isBarcodeSet,
   readMemberCount,
 } from "../export-xml";
 
 const PAGE = 100;
 const CONCURRENCY = 4;
+const LABEL_APP_URL = "https://barcode-labels-app.pages.dev/";
 
 type SetRow = {
   id?: string;
   name?: string;
   link?: string;
+  created_date?: string;
   number_of_members?: unknown;
 };
 
@@ -40,6 +45,8 @@ export class MainComponent implements OnInit, OnDestroy {
   progress = "";
   error = "";
   result = "";
+  labelAppBlocked = false;
+  readonly labelAppUrl = LABEL_APP_URL;
   private pageSub?: Subscription;
   private exportToken = 0;
   private loadToken = 0;
@@ -66,6 +73,15 @@ export class MainComponent implements OnInit, OnDestroy {
 
   get selected(): AlmaSet | undefined {
     return this.sets.find((set) => set.id === this.selectedId);
+  }
+
+  setDate(set: AlmaSet): string {
+    return formatSetDate(set);
+  }
+
+  openLabelApp(): void {
+    const popup = window.open(this.labelAppUrl, "_blank");
+    this.labelAppBlocked = !popup;
   }
 
   applyFilter(): void {
@@ -102,6 +118,7 @@ export class MainComponent implements OnInit, OnDestroy {
             id,
             name: row.name || id,
             memberCount: readMemberCount(row.number_of_members),
+            createdDate: String(row.created_date ?? ""),
           });
         }
         total = Number(page?.total_record_count ?? sets.length);
@@ -109,10 +126,11 @@ export class MainComponent implements OnInit, OnDestroy {
         offset += rows.length;
       }
       if (token !== this.loadToken) return;
-      sets.sort((a, b) => a.name.localeCompare(b.name, "he"));
-      this.sets = sets;
+      this.sets = sets.filter(
+        (set) => isBarcodeSet(set.name) || set.id === this.selectedId,
+      );
+      this.sets.sort(compareSetsNewestFirst);
       this.applyFilter();
-      if (!this.selectedId && sets.length === 1) this.selectedId = sets[0]!.id;
       await this.fillMemberCounts(token);
     } catch (reason) {
       if (token === this.loadToken) {
@@ -140,7 +158,13 @@ export class MainComponent implements OnInit, OnDestroy {
       }
     });
     if (token !== this.loadToken) return;
-    this.sets = [...this.sets];
+    this.sets = this.sets
+      .filter((set) => set.memberCount !== 0)
+      .sort(compareSetsNewestFirst);
+    if (this.selectedId && !this.sets.some((set) => set.id === this.selectedId)) {
+      this.selectedId = "";
+    }
+    if (!this.selectedId && this.sets.length === 1) this.selectedId = this.sets[0]!.id;
     this.applyFilter();
   }
 
@@ -148,13 +172,19 @@ export class MainComponent implements OnInit, OnDestroy {
     const set = this.selected;
     if (!set || this.exporting) return;
     const token = ++this.exportToken;
+    const popup = window.open("about:blank", "_blank");
     this.exporting = true;
     this.error = "";
     this.result = "";
+    this.labelAppBlocked = false;
     try {
       const members = await this.loadMembers(set.id, token);
-      if (token !== this.exportToken) return;
+      if (token !== this.exportToken) {
+        popup?.close();
+        return;
+      }
       if (members.length === 0) {
+        popup?.close();
         this.error = "הסט ריק.";
         return;
       }
@@ -175,8 +205,12 @@ export class MainComponent implements OnInit, OnDestroy {
           }
         }
       });
-      if (token !== this.exportToken) return;
+      if (token !== this.exportToken) {
+        popup?.close();
+        return;
+      }
       if (items.length === 0) {
+        popup?.close();
         this.error = "לא הצלחתי לקרוא אף פריט מהסט.";
         return;
       }
@@ -187,13 +221,16 @@ export class MainComponent implements OnInit, OnDestroy {
           (order.get(b.item_data?.pid ?? "") ?? 0),
       );
       downloadXml(buildPrintoutXml(items), exportFileName(set.name, set.id));
+      if (popup && !popup.closed) popup.location.href = this.labelAppUrl;
+      else this.labelAppBlocked = true;
       this.result =
         failed.length === 0
-          ? `הקובץ ירד עם ${items.length} פריטים.`
-          : `הקובץ ירד עם ${items.length} פריטים. ${failed.length} פריטים לא נקראו.`;
+          ? `הקובץ ירד עם ${items.length} פריטים. בתוכנת המדבקות לוחצים על טעינת קובץ XML ובוחרים את הקובץ שירד.`
+          : `הקובץ ירד עם ${items.length} פריטים. ${failed.length} פריטים לא נקראו. בתוכנת המדבקות לוחצים על טעינת קובץ XML ובוחרים את הקובץ שירד.`;
       if (failed.length > 0) this.alert.error(this.result);
       else this.alert.success(this.result);
     } catch (reason) {
+      popup?.close();
       if (token === this.exportToken) {
         this.error = messageOf(reason, "הייצוא נכשל.");
       }
