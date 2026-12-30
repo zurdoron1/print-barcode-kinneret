@@ -21,6 +21,8 @@ import {
 const PAGE = 100;
 const CONCURRENCY = 4;
 const LABEL_APP_URL = "https://barcode-labels-app.pages.dev/";
+const LABEL_APP_ORIGIN = "https://barcode-labels-app.pages.dev";
+const HANDOFF_WAIT_MS = 20000;
 
 type SetRow = {
   id?: string;
@@ -220,13 +222,19 @@ export class MainComponent implements OnInit, OnDestroy {
           (order.get(a.item_data?.pid ?? "") ?? 0) -
           (order.get(b.item_data?.pid ?? "") ?? 0),
       );
-      downloadXml(buildPrintoutXml(items), exportFileName(set.name, set.id));
-      if (popup && !popup.closed) popup.location.href = this.labelAppUrl;
-      else this.labelAppBlocked = true;
+      const xml = buildPrintoutXml(items);
+      const fileName = exportFileName(set.name, set.id);
+      downloadXml(xml, fileName);
+      const loaded = await this.handXmlToLabelApp(popup, xml, fileName, token);
+      if (token !== this.exportToken) return;
+      if (!popup || popup.closed) this.labelAppBlocked = true;
+      const loadedText = loaded
+        ? `הקובץ ירד ונטען בתוכנת המדבקות עם ${items.length} פריטים.`
+        : `הקובץ ירד עם ${items.length} פריטים. בתוכנת המדבקות לוחצים על טעינת קובץ XML ובוחרים את הקובץ שירד.`;
       this.result =
         failed.length === 0
-          ? `הקובץ ירד עם ${items.length} פריטים. בתוכנת המדבקות לוחצים על טעינת קובץ XML ובוחרים את הקובץ שירד.`
-          : `הקובץ ירד עם ${items.length} פריטים. ${failed.length} פריטים לא נקראו. בתוכנת המדבקות לוחצים על טעינת קובץ XML ובוחרים את הקובץ שירד.`;
+          ? loadedText
+          : `${loadedText} ${failed.length} פריטים לא נקראו.`;
       if (failed.length > 0) this.alert.error(this.result);
       else this.alert.success(this.result);
     } catch (reason) {
@@ -240,6 +248,50 @@ export class MainComponent implements OnInit, OnDestroy {
         this.progress = "";
       }
     }
+  }
+
+  private handXmlToLabelApp(
+    popup: Window | null,
+    xml: string,
+    fileName: string,
+    token: number,
+  ): Promise<boolean> {
+    if (!popup || popup.closed) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (loaded: boolean) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        window.removeEventListener("message", onMessage);
+        resolve(loaded);
+      };
+      const onMessage = (event: MessageEvent) => {
+        if (token !== this.exportToken || event.source !== popup) return;
+        if (event.origin !== LABEL_APP_ORIGIN) return;
+        const type =
+          event.data && typeof event.data === "object" && "type" in event.data
+            ? String((event.data as { type?: unknown }).type ?? "")
+            : "";
+        if (type === "barcode-labels-ready") {
+          popup.postMessage(
+            { type: "barcode-labels-xml", xml, fileName },
+            LABEL_APP_ORIGIN,
+          );
+        } else if (type === "barcode-labels-loaded") {
+          finish(true);
+        } else if (type === "barcode-labels-error") {
+          finish(false);
+        }
+      };
+      window.addEventListener("message", onMessage);
+      const timer = window.setTimeout(() => finish(false), HANDOFF_WAIT_MS);
+      try {
+        popup.location.href = `${this.labelAppUrl}#from-alma`;
+      } catch {
+        finish(false);
+      }
+    });
   }
 
   private async loadMembers(
